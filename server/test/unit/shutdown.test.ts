@@ -72,6 +72,18 @@ describe('graceful shutdown', () => {
     expect(ctx.pool.end).not.toHaveBeenCalled();
   });
 
+  it('answers a request on an idle keep-alive socket during shutdown instead of resetting it', async () => {
+    const ctx = await startServer(async () => [], 5000);
+    const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
+    agents.push(agent);
+
+    await expect(get(ctx.port, agent)).resolves.toMatchObject({ status: 200 });
+    const done = ctx.shutdown('test');
+    await expect(get(ctx.port, agent)).resolves.toEqual({ status: 200, connection: 'close' });
+    await done;
+    expect(ctx.exit).toHaveBeenCalledWith(0);
+  });
+
   it('runs only once', async () => {
     const ctx = await startServer(async () => [], 5000);
     await Promise.all([ctx.shutdown('a'), ctx.shutdown('b')]);

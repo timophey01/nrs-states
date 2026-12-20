@@ -96,6 +96,7 @@ describe('database unavailability', () => {
     expect(res.headers['retry-after']).toBe('5');
     expect(res.body.error).toMatchObject({ code: 'DB_UNAVAILABLE' });
     expect(ctx.repo.listStates).not.toHaveBeenCalled();
+    expect(ctx.dbHealth.nudge).toHaveBeenCalledTimes(1);
   });
 
   it.each(['unavailable', 'timeout'] as const)('maps a %s error from the repo to 503 and nudges the monitor', async (kind) => {

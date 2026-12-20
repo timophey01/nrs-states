@@ -1,4 +1,5 @@
 import type { Server, ServerResponse } from 'node:http';
+import net from 'node:net';
 import type { Logger } from './logger.js';
 
 export interface ShutdownDeps {
@@ -7,10 +8,11 @@ export interface ShutdownDeps {
   pool: { end(): Promise<void> };
   logger: Logger;
   timeoutMs: number;
+  idleGraceMs?: number;
   exit: (code: number) => void;
 }
 
-export function createShutdown({ server, monitor, pool, logger, timeoutMs, exit }: ShutdownDeps) {
+export function createShutdown({ server, monitor, pool, logger, timeoutMs, idleGraceMs = 1000, exit }: ShutdownDeps) {
   let started = false;
   const active = new Set<ServerResponse>();
 
@@ -42,10 +44,13 @@ export function createShutdown({ server, monitor, pool, logger, timeoutMs, exit 
     }, timeoutMs);
 
     try {
+      // http.Server#close() drops idle keep-alive sockets at once, resetting clients that are reusing them right now;
+      // stop listening first and give those sockets a moment to receive a `Connection: close` response instead.
+      const idleTimer = setTimeout(() => server.closeIdleConnections(), idleGraceMs);
       await new Promise<void>((resolve, reject) => {
-        server.close((err) => (err ? reject(err) : resolve()));
-        server.closeIdleConnections();
+        net.Server.prototype.close.call(server, (err) => (err ? reject(err) : resolve()));
       });
+      clearTimeout(idleTimer);
       if (timedOut) return;
       await monitor.stop();
       await pool.end();

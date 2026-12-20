@@ -28,8 +28,12 @@ export function createApp({ repo, dbHealth, metrics, logger }: AppDeps) {
   app.use(httpMetrics(metrics));
 
   const requireDb: RequestHandler = (_req, res, next) => {
-    if (dbHealth.isUp()) next();
-    else dbUnavailable(res);
+    if (dbHealth.isUp()) {
+      next();
+      return;
+    }
+    dbHealth.nudge();
+    dbUnavailable(res);
   };
 
   app.get('/livez', (_req, res) => {
