@@ -1,0 +1,8 @@
+**/node_modules
+**/dist
+**/coverage
+.git
+e2e
+**/*.log
+.env
+states*.txt
