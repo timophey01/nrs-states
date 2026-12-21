@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 import { StatesPage } from '../app';
 
 const NE_MATCHES = [
-  'Connecticut', 'Maine', 'Minnesota', 'Nebraska', 'Nevada',
-  'New Hampshire', 'New Jersey', 'New Mexico', 'New York', 'Tennessee',
+  'Nebraska', 'Nevada', 'New Hampshire', 'New Jersey', 'New Mexico', 'New York',
+  'Connecticut', 'Maine', 'Minnesota', 'Tennessee',
 ];
 
 test.describe('filter for list 2', () => {
@@ -14,7 +14,7 @@ test.describe('filter for list 2', () => {
     await app.open();
   });
 
-  test('matches partial text anywhere, case-insensitively, while typing', async () => {
+  test('matches partial text anywhere, case-insensitively, while typing, prefix matches first', async () => {
     await app.search.pressSequentially('n');
     await expect(app.list2.getByRole('button')).not.toHaveCount(51);
     await app.search.pressSequentially('e');

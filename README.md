@@ -25,7 +25,7 @@ Optional Prometheus: `docker compose --profile monitoring up --build`, then http
 | --- | --- |
 | List 1 (all states) | Click → details. Double-click → toggle highlight. |
 | List 2 (filtered) | Full duplicate of list 1 with the same highlight state; same click behaviour. |
-| Filter | Applies to list 2 only. Case-insensitive substring match anywhere in the name, updated on every keystroke (`ne` → Maine, Nevada, Tennessee, …). |
+| Filter | Applies to list 2 only. Case-insensitive substring match anywhere in the name, updated on every keystroke. Names starting with the query come first, then the other matches, each group alphabetical (`ne` → Nebraska, Nevada, New Hampshire, …, then Connecticut, Maine, …). |
 | Detail panel | Name, state population, number of counties, counties with populations (in source order), their sum, and whether it matches the state record. |
 
 Keyboard: Tab to a state, Enter selects, Shift+Enter toggles the highlight.

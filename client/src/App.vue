@@ -6,7 +6,7 @@ import StateDetailPanel from './components/StateDetail.vue';
 import StateList from './components/StateList.vue';
 import { useStateDetail } from './composables/useStateDetail';
 import type { StateSummary } from './types';
-import { matchesFilter } from './utils/filter';
+import { filterByName } from './utils/filter';
 
 const states = shallowRef<StateSummary[]>([]);
 const statesError = ref<string | null>(null);
@@ -15,7 +15,7 @@ const highlighted = shallowRef<ReadonlySet<string>>(new Set());
 const selected = shallowRef<StateSummary | null>(null);
 const query = ref('');
 
-const filteredStates = computed(() => states.value.filter((s) => matchesFilter(s.state, query.value)));
+const filteredStates = computed(() => filterByName(states.value, query.value, (s) => s.state));
 const { detail, error, loading, retry } = useStateDetail(selected);
 
 async function loadStates(): Promise<void> {

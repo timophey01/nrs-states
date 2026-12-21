@@ -1,22 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { matchesFilter } from './filter';
+import { filterByName } from './filter';
 
 const names = ['Alabama', 'Connecticut', 'Maine', 'Minnesota', 'Nebraska', 'Nevada', 'New York', 'North Carolina', 'South Dakota', 'Tennessee', 'Texas'];
+const filter = (query: string) => filterByName(names, query, (n) => n);
 
-describe('matchesFilter', () => {
-  it('matches partial text anywhere, case-insensitively', () => {
-    const expected = ['Connecticut', 'Maine', 'Minnesota', 'Nebraska', 'Nevada', 'New York', 'Tennessee'];
-    expect(names.filter((n) => matchesFilter(n, 'ne'))).toEqual(expected);
-    expect(names.filter((n) => matchesFilter(n, 'NE'))).toEqual(expected);
-    expect(names.filter((n) => matchesFilter(n, 'nE'))).toEqual(expected);
+describe('filterByName', () => {
+  it('matches partial text anywhere, case-insensitively, prefix matches first', () => {
+    const expected = ['Nebraska', 'Nevada', 'New York', 'Connecticut', 'Maine', 'Minnesota', 'Tennessee'];
+    expect(filter('ne')).toEqual(expected);
+    expect(filter('NE')).toEqual(expected);
+    expect(filter('nE')).toEqual(expected);
   });
 
-  it('returns everything for an empty query', () => {
-    expect(names.every((n) => matchesFilter(n, ''))).toBe(true);
+  it('keeps the original order within each group', () => {
+    expect(filter('a')).toEqual(['Alabama', 'Maine', 'Minnesota', 'Nebraska', 'Nevada', 'North Carolina', 'South Dakota', 'Texas']);
+  });
+
+  it('returns everything in the original order for an empty query', () => {
+    expect(filter('')).toEqual(names);
   });
 
   it('treats spaces as part of the query', () => {
-    expect(names.filter((n) => matchesFilter(n, 'h '))).toEqual(['North Carolina', 'South Dakota']);
-    expect(names.filter((n) => matchesFilter(n, ' '))).toEqual(['New York', 'North Carolina', 'South Dakota']);
+    expect(filter('h ')).toEqual(['North Carolina', 'South Dakota']);
+    expect(filter(' ')).toEqual(['New York', 'North Carolina', 'South Dakota']);
   });
 });
