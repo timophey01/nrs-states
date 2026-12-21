@@ -10,8 +10,8 @@ const commands = {
   unpause: process.env.DB_UNPAUSE_CMD ?? 'docker compose unpause db',
 };
 
-function sh(command: string): void {
-  execSync(command, { stdio: 'inherit', timeout: 60_000 });
+function sh(command: string, quiet = false): void {
+  execSync(command, { stdio: quiet ? 'ignore' : 'inherit', timeout: 60_000 });
 }
 
 async function processStartTime(request: APIRequestContext): Promise<string> {
@@ -22,7 +22,7 @@ async function processStartTime(request: APIRequestContext): Promise<string> {
 }
 
 async function readyStatus(request: APIRequestContext): Promise<number> {
-  return (await request.get(`${API_URL}/readyz`)).status();
+  return request.get(`${API_URL}/readyz`).then((res) => res.status(), () => 0);
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -30,12 +30,12 @@ test.describe.configure({ mode: 'serial' });
 test.describe('database outages', () => {
   test.afterEach(async ({ request }) => {
     try {
-      sh(commands.unpause);
+      sh(commands.unpause, true);
     } catch {
       // the database was not paused
     }
     try {
-      sh(commands.start);
+      sh(commands.start, true);
     } catch {
       // the database was already running
     }
@@ -84,5 +84,31 @@ test.describe('database outages', () => {
     await expect.poll(() => readyStatus(request), { timeout: 30_000 }).toBe(200);
     expect((await request.get(`${API_URL}/state/Iowa`)).status()).toBe(200);
     expect(await processStartTime(request)).toBe(startedAt);
+  });
+});
+
+test.describe('API outage behind the web server', () => {
+  test.skip(process.env.WEB_SERVER !== 'nginx', 'needs the proxy in front of the API');
+
+  const stopApi = process.env.API_STOP_CMD ?? 'docker compose stop api';
+  const startApi = process.env.API_START_CMD ?? 'docker compose start api';
+
+  test.afterEach(async ({ request }) => {
+    sh(startApi, true);
+    await expect.poll(() => readyStatus(request), { timeout: 60_000 }).toBe(200);
+  });
+
+  test('the UI reports a temporary outage and recovers on retry', async ({ page, request }) => {
+    const app = new StatesPage(page);
+    await app.open();
+
+    sh(stopApi);
+    await app.state(app.list1, 'Ohio').click();
+    await expect(app.detail.getByRole('alert')).toContainText('temporarily unavailable');
+
+    sh(startApi);
+    await expect.poll(() => readyStatus(request), { timeout: 60_000 }).toBe(200);
+    await app.detail.getByRole('button', { name: 'Retry' }).click();
+    await expect(app.detail.getByTestId('detail-name')).toHaveText('Ohio');
   });
 });

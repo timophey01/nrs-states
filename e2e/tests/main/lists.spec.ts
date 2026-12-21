@@ -9,7 +9,7 @@ test.describe('state lists', () => {
     await app.open();
   });
 
-  test('both lists show all 51 states and are small enough to scroll', async () => {
+  test('both lists show all 51 entries (50 states + DC) and are small enough to scroll', async () => {
     await expect(app.list2.getByRole('button')).toHaveCount(51);
     for (const list of [app.list1, app.list2]) {
       const { scrollHeight, clientHeight } = await list.evaluate((el) => ({

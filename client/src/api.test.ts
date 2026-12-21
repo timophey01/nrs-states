@@ -36,9 +36,14 @@ describe('fetch helpers', () => {
     await expect(fetchStates()).rejects.toMatchObject({ message: "State 'X' not found", status: 404 });
   });
 
-  it('survives non-JSON error bodies such as an HTML 502 from the proxy', async () => {
+  it('survives non-JSON error bodies', async () => {
+    mockFetch(new Response('<html>oops</html>', { status: 500, headers: { 'Content-Type': 'text/html' } }));
+    await expect(fetchStates()).rejects.toMatchObject({ message: 'Request failed (HTTP 500).', status: 500 });
+  });
+
+  it('explains an HTML 502 from the proxy as a temporary outage', async () => {
     mockFetch(new Response('<html>502 Bad Gateway</html>', { status: 502, headers: { 'Content-Type': 'text/html' } }));
-    await expect(fetchStates()).rejects.toMatchObject({ message: 'Request failed (HTTP 502).', status: 502 });
+    await expect(fetchStates()).rejects.toMatchObject({ message: expect.stringContaining('temporarily unavailable'), status: 502 });
   });
 
   it('explains 503 as a temporary outage', async () => {

@@ -11,13 +11,13 @@ export class ApiError extends Error {
 }
 
 async function errorMessage(res: Response): Promise<string> {
-  if (res.status === 503) return 'The service is temporarily unavailable. Please retry shortly.';
+  if ([502, 503, 504].includes(res.status)) return 'The service is temporarily unavailable. Please retry shortly.';
   try {
     const body: unknown = await res.json();
     const message = (body as { error?: { message?: unknown } })?.error?.message;
     if (typeof message === 'string') return message;
   } catch {
-    // non-JSON error body, e.g. an HTML 502 page from the proxy
+    // the body is not JSON, e.g. an HTML error page
   }
   return `Request failed (HTTP ${res.status}).`;
 }
