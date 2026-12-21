@@ -28,7 +28,13 @@ metrics.dbUp.set(0);
 monitor.start();
 
 const app = createApp({ repo: createStatesRepo(pool, metrics), dbHealth: monitor, metrics, logger });
-const server = app.listen(config.port, () => logger.info({ port: config.port }, 'api listening'));
+const server = app.listen(config.port, (err) => {
+  if (err) {
+    logger.fatal({ err, port: config.port }, 'failed to start listening');
+    process.exit(1);
+  }
+  logger.info({ port: config.port }, 'api listening');
+});
 
 const shutdown = createShutdown({
   server,
