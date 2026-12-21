@@ -8,12 +8,15 @@ Requires Docker Engine 25+ with Compose 2.20.3+.
 
 ```bash
 docker compose up --build
+# if port 3000 or 8080 is taken on your machine:
+API_PORT=3001 WEB_PORT=8081 docker compose up --build
 ```
 
 - App: http://localhost:8080
 - API: http://localhost:3000/states (published on 127.0.0.1 only)
+- Database schema: [`server/db/schema.sql`](server/db/schema.sql), applied by the importer.
 
-If 3000 or 8080 is taken, set `API_PORT` / `WEB_PORT` (see `.env.example`).
+Settings live in `.env.example`; copy it to `.env` to change them. The database password ends up in a connection URL, so keep it URL-safe (no `@ : / ? #`).
 
 On start-up Compose waits for PostgreSQL, runs the one-shot `import` container (loads `data/` into the database), then starts the API and the web server.
 
@@ -67,9 +70,11 @@ Errors are JSON: `{ "error": { "code", "message", "requestId" } }`.
 
 ## Resilience and observability
 
+These go beyond the assignment, which only asks for the two endpoints. The core is small: `server/src/statesRepo.ts` (one SQL query per endpoint) and `server/src/app.ts` (routes); the rest can be removed without touching it.
+
 - **Connection pool timeouts:** 2 s to acquire a connection, 5 s for a statement (`statement_timeout`, enforced by the server), and 7 s client-side as a safety net (`query_timeout`). A connection that hits the client-side timeout is discarded, never reused.
 - **Health monitor:** pings the database through the pool every 5 s. While it is down, the monitor retries with backoff (0.5 → 5 s), and failed requests trigger an early re-check, rate-limited to one per second.
-- **Fail-fast:** while the database is down, data routes return `503` immediately without waiting for a connection timeout. The API process keeps running and recovers by itself. Because of this, Docker marks `api` as unhealthy for the duration of the outage.
+- **Fail-fast:** while the database is down, data routes return `503` immediately without waiting for a connection timeout. The API process keeps running and recovers by itself. Because of this, Docker marks `api` as unhealthy for the duration of the outage. A database that is up but answers health pings slower than 1.5 s also counts as down, which sheds load instead of queueing requests behind it.
 - **Logging:** JSON logs from pino, with a request id taken from a valid `X-Request-Id` header or generated. Probe and metrics requests are logged at debug level.
 - **Metrics:** labels use route templates (`/state/:name`), not raw paths, so the number of series stays bounded. Also exported: `db_up`, database status transitions, query durations, database errors by kind, and pool gauges.
 - **Graceful shutdown:** on SIGTERM the server stops accepting connections, lets in-flight requests finish (answering with `Connection: close`), then closes the pool. It gives up after 12 s.
@@ -84,16 +89,24 @@ cd server && npm ci
 DATABASE_URL=postgres://nrs:nrs@127.0.0.1:55432/nrs DATA_DIR=../data npm run import
 DATABASE_URL=postgres://nrs:nrs@127.0.0.1:55432/nrs npm run dev   # API on :3000
 
-cd client && npm ci && npm run dev                                   # UI on :5173, proxies to :3000
+# in a second terminal
+cd client && npm ci && npm run dev    # UI on :5173, proxies to :3000 (override with API_URL)
 ```
 
 Tests:
 
 ```bash
-cd server && npm test                    # unit + HTTP tests, no database needed
-createdb nrs_test                        # or any disposable database
-TEST_DATABASE_URL=postgres://…/nrs_test npm run test:db   # real PostgreSQL: import, SQL, timeouts
-cd client && npm test
+(cd server && npm test)       # unit + HTTP tests, no database needed
+(cd client && npm test)       # unit + component tests
+
+# real PostgreSQL: import, SQL, timeouts (needs the dev database above)
+docker compose -f docker-compose.yml -f compose.dev.yml exec db createdb -U nrs nrs_test
+(cd server && TEST_DATABASE_URL=postgres://nrs:nrs@127.0.0.1:55432/nrs_test npm run test:db)
+
+# end-to-end, against a running `docker compose up` stack
+(cd e2e && npm ci && npx playwright install chromium && npx playwright test)
 ```
 
-`test:db` deletes and reloads data, so point `TEST_DATABASE_URL` only at a disposable database.
+- `test:db` deletes and reloads data, so point `TEST_DATABASE_URL` only at a disposable database.
+- The e2e `resilience` project stops, pauses and restarts the `db` and `api` containers of the running stack, and checks that the API fails fast and recovers without a restart. Run only `--project main` to leave the stack alone.
+- e2e settings: `BASE_URL` (default `http://127.0.0.1:8080`), `API_PORT` or `API_URL`, `WEB_SERVER=vite` to skip the nginx-only checks, `DB_STOP_CMD` / `DB_START_CMD` / `DB_PAUSE_CMD` / `DB_UNPAUSE_CMD` and `API_STOP_CMD` / `API_START_CMD` to control something other than Compose.

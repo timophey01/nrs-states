@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process';
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { API_URL } from '../env';
+import { API_URL, BEHIND_NGINX } from '../env';
 import { StatesPage } from '../app';
 
 const commands = {
@@ -88,7 +88,7 @@ test.describe('database outages', () => {
 });
 
 test.describe('API outage behind the web server', () => {
-  test.skip(process.env.WEB_SERVER !== 'nginx', 'needs the proxy in front of the API');
+  test.skip(!BEHIND_NGINX, 'needs the proxy in front of the API');
 
   const stopApi = process.env.API_STOP_CMD ?? 'docker compose stop api';
   const startApi = process.env.API_START_CMD ?? 'docker compose start api';

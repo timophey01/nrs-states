@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { API_URL } from '../env';
+import { API_URL, BEHIND_NGINX } from '../env';
 
 test.describe('API contract', () => {
   test('state list mirrors the provided index format', async ({ request }) => {
@@ -44,7 +44,7 @@ test.describe('API contract', () => {
   });
 
   test('the web server exposes the app but not the internal endpoints', async ({ request, baseURL }) => {
-    test.skip(process.env.WEB_SERVER !== 'nginx', 'only meaningful behind the production nginx config');
+    test.skip(!BEHIND_NGINX, 'only meaningful behind the production nginx config');
     expect((await request.get(`${baseURL}/`)).status()).toBe(200);
     for (const path of ['/metrics', '/readyz', '/livez', '/states/', '/nope']) {
       expect((await request.get(`${baseURL}${path}`)).status(), path).toBe(404);
