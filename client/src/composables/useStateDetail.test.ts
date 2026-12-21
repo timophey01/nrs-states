@@ -21,13 +21,13 @@ interface Pending {
   reject: (e: unknown) => void;
 }
 
-function setup() {
+function setup({ honourAbort = true } = {}) {
   const pending: Pending[] = [];
   const load = vi.fn(
     (url: string, signal: AbortSignal) =>
       new Promise<StateDetail>((resolve, reject) => {
         pending.push({ url, signal, resolve, reject });
-        signal.addEventListener('abort', () => reject(signal.reason));
+        if (honourAbort) signal.addEventListener('abort', () => reject(signal.reason));
       }),
   );
   const selected = shallowRef<StateSummary | null>(null);
@@ -71,6 +71,34 @@ describe('useStateDetail', () => {
     await flush();
     expect(t.detail.value?.state).toBe('Iowa');
     expect(t.error.value).toBeNull();
+  });
+
+  it('a late success of an earlier request never replaces the current one', async () => {
+    const t = setup({ honourAbort: false });
+    t.selected.value = summary('Alabama');
+    await flush();
+    t.selected.value = summary('Iowa');
+    await flush();
+
+    t.pending[1]!.resolve(detailOf('Iowa'));
+    await flush();
+    t.pending[0]!.resolve(detailOf('Alabama'));
+    await flush();
+    expect(t.detail.value?.state).toBe('Iowa');
+    expect(t.loading.value).toBe(false);
+  });
+
+  it('a late success that arrives while the current request is pending does not show up', async () => {
+    const t = setup({ honourAbort: false });
+    t.selected.value = summary('Alabama');
+    await flush();
+    t.selected.value = summary('Iowa');
+    await flush();
+
+    t.pending[0]!.resolve(detailOf('Alabama'));
+    await flush();
+    expect(t.detail.value).toBeNull();
+    expect(t.loading.value).toBe(true);
   });
 
   it('handles A → B → A without showing B or a stale error', async () => {

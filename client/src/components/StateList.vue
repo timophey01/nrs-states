@@ -11,11 +11,6 @@ defineProps<{
 
 const emit = defineEmits<{ select: [name: string]; toggle: [name: string] }>();
 
-function onClick(event: MouseEvent, name: string): void {
-  if (event.detail > 1) return;
-  emit('select', name);
-}
-
 function onKeydown(event: KeyboardEvent, name: string): void {
   if (event.key === 'Enter' && event.shiftKey) {
     event.preventDefault();
@@ -46,7 +41,7 @@ function onKeydown(event: KeyboardEvent, name: string): void {
           class="state-item"
           :class="{ highlighted: highlighted.has(item.state), selected: item.state === selectedName }"
           :aria-current="item.state === selectedName ? 'true' : undefined"
-          @click="onClick($event, item.state)"
+          @click="emit('select', item.state)"
           @dblclick="emit('toggle', item.state)"
           @keydown="onKeydown($event, item.state)"
         >

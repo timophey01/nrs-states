@@ -8,6 +8,8 @@ import { useStateDetail } from './composables/useStateDetail';
 import type { StateSummary } from './types';
 import { filterByName } from './utils/filter';
 
+const STATES_TIMEOUT_MS = 10_000;
+
 const states = shallowRef<StateSummary[]>([]);
 const statesError = ref<string | null>(null);
 const statesLoading = ref(true);
@@ -21,17 +23,24 @@ const { detail, error, loading, retry } = useStateDetail(selected);
 async function loadStates(): Promise<void> {
   statesLoading.value = true;
   statesError.value = null;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(new DOMException('Request timed out', 'TimeoutError')), STATES_TIMEOUT_MS);
   try {
-    states.value = await fetchStates();
+    states.value = await fetchStates(ctrl.signal);
   } catch (err) {
-    statesError.value = err instanceof Error ? err.message : 'Failed to load states.';
+    if (err instanceof DOMException && err.name === 'TimeoutError') statesError.value = 'Loading the states timed out. Please retry.';
+    else statesError.value = err instanceof Error ? err.message : 'Failed to load states.';
   } finally {
+    clearTimeout(timer);
     statesLoading.value = false;
   }
 }
 
 function select(name: string): void {
-  if (selected.value?.state === name) return;
+  if (selected.value?.state === name) {
+    if (error.value) void retry();
+    return;
+  }
   selected.value = states.value.find((s) => s.state === name) ?? null;
 }
 

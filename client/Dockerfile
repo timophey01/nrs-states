@@ -3,7 +3,7 @@ WORKDIR /app
 COPY client/package.json client/package-lock.json ./
 RUN npm ci
 COPY client/ ./
-RUN npx vite build
+RUN npm run build
 
 FROM nginx:1.30.9-alpine
 COPY client/nginx.conf /etc/nginx/conf.d/default.conf

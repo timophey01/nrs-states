@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { useTemplateRef, watch } from 'vue';
 import type { StateDetail } from '../types';
 import { formatNumber } from '../utils/format';
 
-defineProps<{
+const props = defineProps<{
   detail: StateDetail | null;
   loading: boolean;
   error: string | null;
@@ -10,10 +11,20 @@ defineProps<{
 }>();
 
 defineEmits<{ retry: [] }>();
+
+const panel = useTemplateRef<HTMLElement>('panel');
+watch(
+  () => props.detail,
+  () => {
+    if (panel.value) panel.value.scrollTop = 0;
+  },
+  { flush: 'post' },
+);
 </script>
 
 <template>
   <section
+    ref="panel"
     class="panel detail-panel"
     aria-label="State details"
     aria-live="polite"

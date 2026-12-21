@@ -17,14 +17,17 @@ describe('StateList', () => {
     expect(wrapper.emitted('toggle')).toBeUndefined();
   });
 
-  it('double click toggles and the second click of the pair is ignored', async () => {
+  it('double click toggles', async () => {
     const wrapper = mountList();
-    const button = wrapper.findAll('button')[0]!;
-    await button.trigger('click', { detail: 1 });
-    await button.trigger('click', { detail: 2 });
-    await button.trigger('dblclick');
-    expect(wrapper.emitted('select')).toEqual([['Alabama']]);
+    await wrapper.findAll('button')[0]!.trigger('dblclick');
     expect(wrapper.emitted('toggle')).toEqual([['Alabama']]);
+  });
+
+  it('every click selects, whatever its click count', async () => {
+    const wrapper = mountList();
+    await wrapper.findAll('button')[0]!.trigger('click', { detail: 1 });
+    await wrapper.findAll('button')[1]!.trigger('click', { detail: 2 });
+    expect(wrapper.emitted('select')).toEqual([['Alabama'], ['Iowa']]);
   });
 
   it('Shift+Enter toggles without selecting', async () => {

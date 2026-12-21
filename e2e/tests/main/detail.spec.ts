@@ -66,6 +66,19 @@ test.describe('detail panel', () => {
     expect(panel.scroll).toBeGreaterThan(panel.client);
   });
 
+  test('switching states starts the detail panel at the top, also for cached details', async () => {
+    await app.open();
+    for (const [name, rows] of [['Iowa', 99], ['Texas', 254]] as const) {
+      await app.state(app.list1, name).click();
+      await expect(app.detail.locator('tbody tr')).toHaveCount(rows);
+    }
+
+    await app.detail.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await app.state(app.list1, 'Iowa').click();
+    await expect(app.detail.getByTestId('detail-name')).toHaveText('Iowa');
+    expect(await app.detail.evaluate((el) => el.scrollTop)).toBe(0);
+  });
+
   test('a slow earlier response never overwrites the latest selection', async ({ page }) => {
     let releaseAlabama!: () => void;
     const alabamaHeld = new Promise<void>((resolve) => (releaseAlabama = resolve));
