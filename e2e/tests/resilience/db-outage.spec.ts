@@ -91,7 +91,7 @@ test.describe('API outage behind the web server', () => {
   test.skip(!BEHIND_NGINX, 'needs the proxy in front of the API');
 
   const stopApi = process.env.API_STOP_CMD ?? 'docker compose stop api';
-  const startApi = process.env.API_START_CMD ?? 'docker compose start api';
+  const startApi = process.env.API_START_CMD ?? 'docker compose up --detach --no-deps api';
 
   test.afterEach(async ({ request }) => {
     sh(startApi, true);
